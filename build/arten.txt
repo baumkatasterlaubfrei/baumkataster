@@ -1,0 +1,166 @@
+Weiß-Tanne|Abies alba
+Nordmann-Tanne|Abies nordmanniana
+Feld-Ahorn|Acer campestre
+Feld-Ahorn 'Elsrijk'|Acer campestre 'Elsrijk'
+Schneeballblättriger Ahorn|Acer opalus
+Französischer Ahorn|Acer monspessulanum
+Eschen-Ahorn|Acer negundo
+Spitz-Ahorn|Acer platanoides
+Spitz-Ahorn 'Cleveland'|Acer platanoides 'Cleveland'
+Spitz-Ahorn 'Columnare'|Acer platanoides 'Columnare'
+Spitz-Ahorn 'Emerald Queen'|Acer platanoides 'Emerald Queen'
+Spitz-Ahorn 'Olmsted'|Acer platanoides 'Olmsted'
+Blut-Ahorn|Acer platanoides 'Faassen's Black'
+Berg-Ahorn|Acer pseudoplatanus
+Rot-Ahorn|Acer rubrum
+Silber-Ahorn|Acer saccharinum
+Zucker-Ahorn|Acer saccharum
+Burgen-Ahorn|Acer monspessulanum
+Fächer-Ahorn|Acer palmatum
+Gewöhnliche Rosskastanie|Aesculus hippocastanum
+Gefülltblühende Rosskastanie|Aesculus hippocastanum 'Baumannii'
+Rotblühende Rosskastanie|Aesculus × carnea
+Scharlach-Rosskastanie|Aesculus × carnea 'Briotii'
+Götterbaum|Ailanthus altissima
+Seidenbaum|Albizia julibrissin
+Schwarz-Erle|Alnus glutinosa
+Grau-Erle|Alnus incana
+Purpur-Erle|Alnus × spaethii
+Herzblättrige Erle|Alnus cordata
+Felsenbirne|Amelanchier lamarckii
+Hänge-Birke|Betula pendula
+Moor-Birke|Betula pubescens
+Himalaya-Birke|Betula utilis
+Hainbuche|Carpinus betulus
+Säulen-Hainbuche|Carpinus betulus 'Fastigiata'
+Edelkastanie|Castanea sativa
+Trompetenbaum|Catalpa bignonioides
+Atlas-Zeder|Cedrus atlantica
+Libanon-Zeder|Cedrus libani
+Südlicher Zürgelbaum|Celtis australis
+Amerikanischer Zürgelbaum|Celtis occidentalis
+Katsurabaum|Cercidiphyllum japonicum
+Gewöhnlicher Judasbaum|Cercis siliquastrum
+Lawsons Scheinzypresse|Chamaecyparis lawsoniana
+Gelbholz|Cladrastis kentukea
+Kornelkirsche|Cornus mas
+Baum-Hasel|Corylus colurna
+Gewöhnliche Hasel|Corylus avellana
+Weißdorn (Eingriffeliger)|Crataegus monogyna
+Rotdorn|Crataegus laevigata 'Paul's Scarlet'
+Apfeldorn|Crataegus × lavallei 'Carrierei'
+Pflaumenblättriger Weißdorn|Crataegus persimilis 'Splendens'
+Taschentuchbaum|Davidia involucrata
+Ölweide|Elaeagnus angustifolia
+Rot-Buche|Fagus sylvatica
+Blut-Buche|Fagus sylvatica f. purpurea
+Hänge-Buche|Fagus sylvatica 'Pendula'
+Gemeine Esche|Fraxinus excelsior
+Kugel-Esche|Fraxinus excelsior 'Nana'
+Schmalblättrige Esche|Fraxinus angustifolia
+Blumen-Esche|Fraxinus ornus
+Rot-Esche|Fraxinus pennsylvanica
+Ginkgo|Ginkgo biloba
+Gleditschie|Gleditsia triacanthos
+Dornenlose Gleditschie|Gleditsia triacanthos f. inermis
+Geweihbaum|Gymnocladus dioicus
+Stechpalme|Ilex aquifolium
+Walnuss|Juglans regia
+Schwarznuss|Juglans nigra
+Blasenesche|Koelreuteria paniculata
+Goldregen|Laburnum anagyroides
+Europäische Lärche|Larix decidua
+Japanische Lärche|Larix kaempferi
+Amberbaum|Liquidambar styraciflua
+Tulpenbaum|Liriodendron tulipifera
+Magnolie (Tulpen-)|Magnolia × soulangeana
+Kobushi-Magnolie|Magnolia kobus
+Kultur-Apfel|Malus domestica
+Holz-Apfel|Malus sylvestris
+Zier-Apfel|Malus spec.
+Urweltmammutbaum|Metasequoia glyptostroboides
+Maulbeerbaum (Weiß)|Morus alba
+Schwarze Maulbeere|Morus nigra
+Hopfenbuche|Ostrya carpinifolia
+Eisenholzbaum|Parrotia persica
+Blauglockenbaum|Paulownia tomentosa
+Korkbaum|Phellodendron amurense
+Gemeine Fichte|Picea abies
+Stech-Fichte|Picea pungens
+Serbische Fichte|Picea omorika
+Zirbel-Kiefer|Pinus cembra
+Schwarz-Kiefer|Pinus nigra
+Wald-Kiefer|Pinus sylvestris
+Weymouth-Kiefer|Pinus strobus
+Berg-Kiefer|Pinus mugo
+Ahornblättrige Platane|Platanus × hispanica
+Morgenländische Platane|Platanus orientalis
+Silber-Pappel|Populus alba
+Grau-Pappel|Populus × canescens
+Bastard-Pappel / Hybrid-Pappel|Populus × canadensis
+Schwarz-Pappel|Populus nigra
+Pyramiden-Pappel|Populus nigra 'Italica'
+Balsam-Pappel|Populus balsamifera
+Zitter-Pappel / Espe|Populus tremula
+Vogel-Kirsche|Prunus avium
+Gefülltblühende Vogel-Kirsche|Prunus avium 'Plena'
+Kirschpflaume / Blut-Pflaume|Prunus cerasifera 'Nigra'
+Sauer-Kirsche|Prunus cerasus
+Pflaume / Zwetschge|Prunus domestica
+Steinweichsel|Prunus mahaleb
+Gewöhnliche Traubenkirsche|Prunus padus
+Späte Traubenkirsche|Prunus serotina
+Japanische Blütenkirsche|Prunus serrulata 'Kanzan'
+Säulen-Kirsche|Prunus serrulata 'Amanogawa'
+Kaukasische Flügelnuss|Pterocarya fraxinifolia
+Douglasie|Pseudotsuga menziesii
+Chinesische Wild-Birne|Pyrus calleryana
+Stadtbirne|Pyrus calleryana 'Chanticleer'
+Kultur-Birne|Pyrus communis
+Wild-Birne|Pyrus pyraster
+Zerr-Eiche|Quercus cerris
+Ungarische Eiche|Quercus frainetto
+Sumpf-Eiche|Quercus palustris
+Trauben-Eiche|Quercus petraea
+Flaum-Eiche|Quercus pubescens
+Stiel-Eiche|Quercus robur
+Säulen-Eiche|Quercus robur 'Fastigiata'
+Rot-Eiche|Quercus rubra
+Scharlach-Eiche|Quercus coccinea
+Robinie|Robinia pseudoacacia
+Kugel-Robinie|Robinia pseudoacacia 'Umbraculifera'
+Silber-Weide|Salix alba
+Trauer-Weide|Salix alba 'Tristis'
+Sal-Weide|Salix caprea
+Bruch-Weide|Salix fragilis
+Korkenzieher-Weide|Salix matsudana 'Tortuosa'
+Schwarzer Holunder|Sambucus nigra
+Echte Mehlbeere|Sorbus aria
+Eberesche / Vogelbeere|Sorbus aucuparia
+Speierling|Sorbus domestica
+Schwedische Mehlbeere|Sorbus intermedia
+Elsbeere|Sorbus torminalis
+Thüringische Mehlbeere|Sorbus × thuringiaca
+Japanischer Schnurbaum|Styphnolobium japonicum
+Sumpfzypresse|Taxodium distichum
+Eibe|Taxus baccata
+Abendländischer Lebensbaum|Thuja occidentalis
+Riesen-Lebensbaum|Thuja plicata
+Winter-Linde|Tilia cordata
+Winter-Linde 'Greenspire'|Tilia cordata 'Greenspire'
+Winter-Linde 'Rancho'|Tilia cordata 'Rancho'
+Krim-Linde|Tilia × euchlora
+Holländische Linde|Tilia × europaea
+Kaiser-Linde|Tilia × europaea 'Pallida'
+Amerikanische Linde|Tilia americana
+Sommer-Linde|Tilia platyphyllos
+Silber-Linde|Tilia tomentosa
+Silber-Linde 'Brabant'|Tilia tomentosa 'Brabant'
+Hemlocktanne|Tsuga canadensis
+Berg-Ulme|Ulmus glabra
+Flatter-Ulme|Ulmus laevis
+Feld-Ulme|Ulmus minor
+Holländische Ulme|Ulmus × hollandica
+Resista-Ulme|Ulmus 'Resista'
+Japanische Zelkove|Zelkova serrata
+Kaukasische Zelkove|Zelkova carpinifolia

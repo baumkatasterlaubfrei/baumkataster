@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Baumkataster</title>
+<meta name="claude:search" content="Ein digitales Baumkataster zum Erfassen, Kontrollieren und Verwalten von Bäumen. Man legt Bäume mit Art, Standort, Maßen, Vitalität, Schäden, Verkehrssicherheit, Maßnahmen und Fotos an, sucht und filtert sie in einer Liste oder sieht sie auf einer Karte und exportiert alles als Excel oder CSV. Dunkelgrüne Kopfzeile, helle Karteikarten, orange Warnmarken. Auch Baumkontrolle, Baumbestandsliste oder Baumverwaltung genannt.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f2ec,#0e1711);--card:light-dark(#ffffff,#17241b);--ink:light-dark(#18231b,#e7ede5);--mute:light-dark(#5d6a60,#9fb0a3);
+--line:light-dark(#dcd8cc,#2a3a2f);--green:#1d4b2c;--green2:light-dark(#2f6b40,#5fa774);--acc:#e8590c;--warn:#d69e00;--bad:#c92a2a;--ok:#2f9e44;--field:light-dark(#fbfaf6,#101b14)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Semi Condensed",Barlow,sans-serif;line-height:1.1;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+header{background:var(--green);color:#f1f5ee;padding:14px 16px 0}
+.wrap{max-width:1240px;margin:0 auto}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.top h1{font-size:34px;flex:1 1 280px}
+.top h1 small{display:block;font:500 14px Barlow,sans-serif;opacity:.75;margin-top:4px}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:600;display:inline-flex;align-items:center;gap:6px}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.ghost{background:transparent;border-color:rgba(255,255,255,.35);color:#f1f5ee}
+.btn.dang{color:var(--bad)}
+.btn:disabled{opacity:.5;cursor:default}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0}
+.stat{background:rgba(255,255,255,.08);border-radius:12px;padding:10px 12px;border:0;color:inherit;text-align:start}
+.stat b{display:block;font:700 30px/1 "Barlow Semi Condensed",sans-serif}
+.stat span{font-size:14px;opacity:.85}
+.stat.hot b{color:#ffb38a}
+@media(max-width:600px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.top h1{font-size:28px}}
+nav{display:flex;gap:4px}
+nav button{background:none;border:0;color:#cfe0d2;padding:12px 18px;font-weight:600;border-radius:10px 10px 0 0;min-height:44px}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+main{padding:16px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.bar input,.bar select{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:0 12px;font-size:16px}
+.bar input{flex:1 1 220px}
+.bar select{flex:0 1 auto}
+.bk:not([hidden]){display:flex}
+.note{background:light-dark(#fff4e6,#2b1d0e);border:1px solid light-dark(#ffd8a8,#5c3d16);border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:15px}
+.list{display:grid;gap:8px}
+.tree{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;text-align:start;width:100%}
+.tree:hover{border-color:var(--green2)}
+.dot{width:14px;height:14px;border-radius:50%;background:var(--mute);grid-row:span 2}
+.dot.ok{background:var(--ok)}.dot.ein{background:var(--warn)}.dot.nicht{background:var(--bad)}
+.tree h3{font-size:19px}
+.tree h3 em{font:italic 400 15px Barlow,sans-serif;color:var(--mute)}
+.meta{grid-column:2/4;color:var(--mute);font-size:14px;display:flex;flex-wrap:wrap;gap:4px 14px}
+.tags{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.tree .tags{grid-column:3;grid-row:1}
+@media(max-width:600px){.tree{grid-template-columns:auto minmax(0,1fr)}.tree .tags{grid-column:2;grid-row:auto;justify-content:flex-start}.meta{grid-column:2}}
+.tag{font-size:13px;font-weight:600;padding:2px 8px;border-radius:99px;background:light-dark(#e9ecef,#26342a)}
+.tag.a{background:var(--acc);color:#fff}.tag.w{background:light-dark(#fff3bf,#4a3b00)}.tag.r{background:var(--bad);color:#fff}
+.empty{text-align:center;padding:48px 16px;color:var(--mute)}
+.empty h2{color:var(--ink);font-size:26px;margin-bottom:8px}
+#map{height:min(70vh,640px);border-radius:12px;border:1px solid var(--line);background:light-dark(#e3e8df,#132017)}
+.leaflet-container{font:inherit}
+.pickbar{position:sticky;top:0;z-index:1000;background:var(--acc);color:#fff;padding:10px 14px;border-radius:10px;margin-bottom:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.pickbar span{flex:1}
+/* Formular */
+#sheet{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.45);display:none;overflow-y:auto;padding:12px}
+#sheet.open{display:block}
+.form{max-width:860px;margin:0 auto;background:var(--bg);border-radius:16px;overflow:hidden}
+.fhead{background:var(--green);color:#f1f5ee;padding:14px 16px;display:flex;align-items:center;gap:10px;position:sticky;top:-12px;z-index:5}
+.fhead h2{flex:1;font-size:24px}
+fieldset{border:0;margin:0;padding:16px;border-bottom:1px solid var(--line)}
+legend{font:700 19px "Barlow Semi Condensed",sans-serif;padding:0;margin-bottom:10px;color:var(--green2)}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px 12px}
+.g .w2{grid-column:span 2}
+@media(max-width:420px){.g .w2{grid-column:auto}}
+label.f{display:flex;flex-direction:column;gap:3px;font-size:14px;font-weight:600;color:var(--mute)}
+label.f input,label.f select,label.f textarea{min-height:44px;border:1px solid var(--line);border-radius:9px;background:var(--field);padding:8px 10px;font-size:16px;font-weight:400;color:var(--ink);width:100%}
+label.f textarea{min-height:90px;resize:vertical}
+.hint{font-size:13px;color:var(--mute);font-weight:400}
+.chk{display:flex;flex-wrap:wrap;gap:8px}
+.chk label{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:99px;padding:6px 12px;min-height:40px;background:var(--field);font-size:15px;cursor:pointer}
+.chk label:has(input:checked){background:var(--green2);border-color:var(--green2);color:#fff}
+.chk input{accent-color:var(--acc);width:18px;height:18px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg label{position:relative;flex:1 1 140px;border:2px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--field);cursor:pointer;font-size:15px}
+.seg input{position:absolute;opacity:0}
+.seg label:has(input:checked){border-color:var(--ink);font-weight:600}
+.seg label:has(input:focus-visible){outline:3px solid var(--acc)}
+.seg .ok b{color:var(--ok)}.seg .ein b{color:var(--warn)}.seg .nicht b{color:var(--bad)}
+.mrow{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,2fr) minmax(0,1.3fr) auto auto;gap:8px;align-items:end;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px}
+.mrow.done{opacity:.6}
+@media(max-width:700px){.mrow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.xbtn{min-height:44px;min-width:44px;border:1px solid var(--line);border-radius:9px;background:var(--field)}
+.mdone{display:flex;align-items:center;gap:6px;min-height:44px;font-size:14px}
+.mdone input{width:20px;height:20px;accent-color:var(--ok)}
+.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
+.ph{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--card);border:1px solid var(--line)}
+.ph img{width:100%;height:100%;object-fit:cover;display:block;cursor:zoom-in}
+.ph button{position:absolute;top:4px;right:4px;width:32px;height:32px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff}
+.addph{display:flex;align-items:center;justify-content:center;aspect-ratio:1;border:2px dashed var(--line);border-radius:10px;cursor:pointer;color:var(--mute);font-weight:600;text-align:center;padding:6px}
+.addph input{display:none}
+.hist{font-size:14px;color:var(--mute);margin:10px 0 0;padding-left:18px}
+.ffoot{display:flex;gap:8px;flex-wrap:wrap;padding:16px;position:sticky;bottom:-12px;background:var(--bg);border-top:1px solid var(--line)}
+.ffoot .sp{flex:1}
+#dlg,#lb{position:fixed;inset:0;z-index:3000;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:16px}
+#dlg.open,#lb.open{display:flex}
+#dlg .box{background:var(--bg);border-radius:14px;padding:20px;max-width:420px;width:100%}
+#dlg p{margin:0 0 16px}
+#dlg .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+#lb img{max-width:100%;max-height:90vh;border-radius:8px}
+#menu{position:absolute;z-index:1500;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px;display:none;min-width:240px;box-shadow:0 10px 30px rgba(0,0,0,.2)}
+#menu.open{display:block}
+#menu button{display:block;width:100%;text-align:start;border:0;background:none;padding:10px 12px;border-radius:8px;min-height:44px}
+#menu button:hover{background:var(--bg)}
+#menu hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:4000;display:none;max-width:92vw}
+#toast.show{display:block}
+.mode{font-size:13px;opacity:.8}
+.sample{font-size:13px;color:var(--mute);margin-top:10px}
+@media(prefers-reduced-motion:no-preference){.tree{transition:border-color .15s}}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap">
+  <div class="top">
+   <h1>Baumkataster<small id="mode" class="mode">Verbinde mit dem Datenspeicher …</small></h1>
+   <button class="btn ghost" id="bExp" aria-haspopup="true">Export &amp; Sicherung ▾</button>
+   <button class="btn pri" id="bNew">+ Baum erfassen</button>
+  </div>
+  <div class="stats">
+   <button class="stat" data-q="alle"><b id="sAll">0</b><span>Bäume erfasst</span></button>
+   <button class="stat hot" data-q="faellig"><b id="sDue">0</b><span>Kontrolle fällig</span></button>
+   <button class="stat hot" data-q="sofort"><b id="sNow">0</b><span>Maßnahmen „sofort“ offen</span></button>
+   <button class="stat hot" data-q="nicht"><b id="sBad">0</b><span>nicht verkehrssicher</span></button>
+  </div>
+  <nav role="tablist">
+   <button role="tab" id="tList" aria-selected="true">Liste</button>
+   <button role="tab" id="tMap" aria-selected="false">Karte</button>
+  </nav>
+ </div>
+</header>
+
+<main class="wrap">
+ <div id="warn" class="note" hidden></div>
+ <div id="bkNote" class="note bk" hidden style="gap:10px;align-items:center;flex-wrap:wrap"><span id="bkTxt" style="flex:1 1 260px"></span><button class="btn" id="bkBtn">Jetzt sichern</button></div>
+ <section id="vList">
+  <div class="bar">
+   <input id="q" type="search" placeholder="Suche: Nummer, Art, Objekt, Straße, Notiz …" aria-label="Suche">
+   <select id="fStatus" aria-label="Filter">
+    <option value="alle">Alle Bäume</option>
+    <option value="faellig">Kontrolle fällig</option>
+    <option value="offen">Offene Maßnahmen</option>
+    <option value="sofort">Maßnahme „sofort“</option>
+    <option value="nicht">nicht verkehrssicher</option>
+    <option value="ein">eingeschränkt verkehrssicher</option>
+    <option value="unters">Eingehende Untersuchung nötig</option>
+   </select>
+   <select id="fObj" aria-label="Objekt"><option value="">Alle Objekte</option></select>
+   <select id="sort" aria-label="Sortierung">
+    <option value="nr">Sortiert nach Nummer</option>
+    <option value="next">nach nächster Kontrolle</option>
+    <option value="art">nach Baumart</option>
+    <option value="neu">zuletzt geändert</option>
+   </select>
+  </div>
+  <div id="list" class="list"></div>
+ </section>
+ <section id="vMap" hidden>
+  <div id="pick" class="pickbar" hidden><span>Tippe auf der Karte auf den Standort des Baums.</span><button class="btn" id="pickCancel">Abbrechen</button></div>
+  <div id="tileNote" class="note" hidden>Kartenhintergrund hier nicht verfügbar (offline oder in dieser Ansicht gesperrt). Die Bäume werden trotzdem lagerichtig zueinander gezeigt. Kartenbereiche, die du in der installierten App einmal mit Internet angesehen hast, bleiben offline gespeichert.</div>
+  <div id="map"></div>
+ </section>
+</main>
+
+<div id="sheet" role="dialog" aria-modal="true" aria-labelledby="fTitle">
+ <form class="form" id="form" autocomplete="off">
+  <div class="fhead"><h2 id="fTitle">Baum erfassen</h2><button type="button" class="btn ghost" id="fClose">Schließen</button></div>
+
+  <fieldset><legend>Identifikation &amp; Standort</legend>
+   <div class="g">
+    <label class="f">Baumnummer *<input id="nr" required></label>
+    <label class="f">Objekt / Liegenschaft<input id="objekt" list="objList" placeholder="z. B. Stadtpark Nord"></label>
+    <label class="f w2">Straße / Lagebeschreibung<input id="adresse" placeholder="z. B. Lindenallee 12, vor Hauseingang"></label>
+    <label class="f">Breitengrad (lat)<input id="lat" inputmode="decimal" placeholder="51.12345"></label>
+    <label class="f">Längengrad (lng)<input id="lng" inputmode="decimal" placeholder="10.12345"></label>
+   </div>
+   <div class="bar" style="margin:10px 0 0">
+    <button type="button" class="btn" id="bGps">📍 GPS-Position übernehmen</button>
+    <button type="button" class="btn" id="bPick">Auf Karte wählen</button>
+   </div>
+  </fieldset>
+
+  <fieldset><legend>Baumart</legend>
+   <div class="g">
+    <label class="f">Deutscher Name<input id="artDe" list="artDeList" placeholder="z. B. Winter-Linde"></label>
+    <label class="f">Botanischer Name<input id="artLat" list="artLatList" placeholder="z. B. Tilia cordata"></label>
+   </div>
+   <p class="hint" style="margin:8px 0 0">Katalog mit über 160 Arten und gängigen Sorten. Tippe einen Namen an, der andere wird automatisch ergänzt. Eigene Arten werden nach dem Speichern ebenfalls vorgeschlagen.</p>
+  </fieldset>
+
+  <fieldset><legend>Maße &amp; Alter</legend>
+   <div class="g">
+    <label class="f">Stammumfang in 1 m Höhe (cm)<input id="umfang" type="number" inputmode="decimal" min="0" step="1"><span class="hint" id="dHint">Durchmesser wird berechnet</span></label>
+    <label class="f">Baumhöhe (m)<input id="hoehe" type="number" inputmode="decimal" min="0" step="0.5"></label>
+    <label class="f">Kronendurchmesser (m)<input id="krone" type="number" inputmode="decimal" min="0" step="0.5"></label>
+    <label class="f">Kronenansatzhöhe (m)<input id="kronenansatz" type="number" inputmode="decimal" min="0" step="0.5"></label>
+    <label class="f">Stämme<select id="staemme"><option value="1">einstämmig</option><option value="2">zweistämmig</option><option value="3">mehrstämmig (3+)</option></select></label>
+    <label class="f">Pflanzjahr / geschätzt<input id="pflanzjahr" type="number" inputmode="numeric" min="1500" max="2100"></label>
+    <label class="f">Entwicklungsphase<select id="phase"><option value=""></option><option>Jugendphase</option><option>Reifephase</option><option>Alterungsphase</option></select></label>
+   </div>
+  </fieldset>
+
+  <fieldset><legend>Zustand</legend>
+   <div class="g">
+    <label class="f w2">Vitalität (nach Roloff)<select id="vital"><option value=""></option><option value="0">0 – Exploration (vital)</option><option value="1">1 – Degeneration (geschwächt)</option><option value="2">2 – Stagnation (stark geschwächt)</option><option value="3">3 – Resignation (absterbend)</option><option value="4">abgestorben</option></select></label>
+   </div>
+   <p class="hint" style="margin:12px 0 6px">Schadmerkmale</p>
+   <div id="schaeden"></div>
+   <label class="f" style="margin-top:10px">Weitere Befunde<textarea id="befund" placeholder="Beschreibung der Schäden, Lage, Ausmaß …"></textarea></label>
+  </fieldset>
+
+  <fieldset><legend>Verkehrssicherheit</legend>
+   <div class="seg" id="vsSeg">
+    <label class="ok"><input type="radio" name="vs" value="ok"><b>●</b> verkehrssicher</label>
+    <label class="ein"><input type="radio" name="vs" value="ein"><b>●</b> eingeschränkt verkehrssicher</label>
+    <label class="nicht"><input type="radio" name="vs" value="nicht"><b>●</b> nicht verkehrssicher</label>
+   </div>
+   <div class="g" style="margin-top:12px">
+    <label class="f">Verkehrserwartung<select id="erwartung"><option value=""></option><option>gering</option><option>mittel</option><option>hoch</option></select></label>
+    <label class="f">Eingehende Untersuchung<select id="unters"><option value="">nicht erforderlich</option><option value="ja">erforderlich</option><option value="erfolgt">erfolgt</option></select></label>
+   </div>
+  </fieldset>
+
+  <fieldset><legend>Maßnahmen</legend>
+   <div id="mList"></div>
+   <button type="button" class="btn" id="mAdd">+ Maßnahme hinzufügen</button>
+  </fieldset>
+
+  <fieldset><legend>Kontrolle</legend>
+   <div class="g">
+    <label class="f">Datum der Kontrolle<input id="kDatum" type="date"></label>
+    <label class="f">Kontrolleur/in<input id="kWer" list="werList"></label>
+    <label class="f">Art der Kontrolle<select id="kArt"><option>Regelkontrolle</option><option>Erstkontrolle</option><option>Zusatzkontrolle</option><option>Eingehende Untersuchung</option></select></label>
+    <label class="f">Kontrollintervall<select id="kInt"><option value="">–</option><option value="6">halbjährlich</option><option value="12">jährlich</option><option value="18">alle 18 Monate</option><option value="24">alle 2 Jahre</option><option value="36">alle 3 Jahre</option></select></label>
+    <label class="f">Nächste Kontrolle<input id="kNext" type="date"><span class="hint">wird aus Datum + Intervall vorgeschlagen</span></label>
+   </div>
+   <ul class="hist" id="hist"></ul>
+  </fieldset>
+
+  <fieldset><legend>Fotos</legend>
+   <div class="photos" id="photos"></div>
+   <p class="hint" id="phHint" style="margin:8px 0 0">Fotos werden verkleinert gespeichert (max. 1280 px).</p>
+  </fieldset>
+
+  <fieldset><legend>Notizen</legend>
+   <label class="f"><textarea id="notiz" placeholder="Sonstiges: Eigentümer, Schutzstatus, Baumschutzsatzung, Hinweise …"></textarea></label>
+  </fieldset>
+
+  <div class="ffoot">
+   <button type="button" class="btn dang" id="fDel">Löschen</button>
+   <button type="button" class="btn" id="fCopy" title="Neuen Baum mit gleicher Art und gleichem Objekt anlegen">Als Vorlage kopieren</button>
+   <span class="sp"></span>
+   <button type="button" class="btn" id="fCancel">Abbrechen</button>
+   <button type="submit" class="btn pri">Speichern</button>
+  </div>
+ </form>
+</div>
+
+<div id="menu" role="menu">
+ <button data-x="xlsx">Excel-Datei (.xlsx) – Bäume + Maßnahmen</button>
+ <button data-x="csv">CSV – Baumliste</button>
+ <button data-x="csvm">CSV – Maßnahmenliste</button>
+ <hr>
+ <button data-x="json">Sicherung speichern (.json, mit Fotos)</button>
+ <button data-x="imp">Sicherung einlesen …</button>
+ <button data-x="copy">Baumliste in Zwischenablage kopieren</button>
+ <input type="file" id="impFile" accept=".json,application/json" hidden>
+</div>
+<div id="dlg"><div class="box"><p id="dlgT"></p><div class="row"><button class="btn" id="dlgNo">Abbrechen</button><button class="btn pri" id="dlgYes">OK</button></div></div></div>
+<div id="lb"><img alt="Foto"></div>
+<div id="toast" role="status"></div>
+<datalist id="artDeList"></datalist><datalist id="artLatList"></datalist><datalist id="objList"></datalist><datalist id="werList"></datalist>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const deDate=s=>s?s.split('-').reverse().join('.'):'';
+const addMonths=(s,m)=>{const[y,mo,d]=s.split('-').map(Number);const t=new Date(y,mo-1+Number(m),d);return t.getFullYear()+'-'+pad(t.getMonth()+1)+'-'+pad(t.getDate())};
+const num=v=>{if(v===''||v==null)return null;const n=parseFloat(String(v).replace(',','.'));return isFinite(n)?n:null};
+const deNum=(n,d=1)=>n==null?'':Number(n).toLocaleString('de-DE',{maximumFractionDigits:d});
+
+const ARTEN=[["Weiß-Tanne","Abies alba"],["Nordmann-Tanne","Abies nordmanniana"],["Feld-Ahorn","Acer campestre"],["Feld-Ahorn 'Elsrijk'","Acer campestre 'Elsrijk'"],["Schneeballblättriger Ahorn","Acer opalus"],["Französischer Ahorn / Burgen-Ahorn","Acer monspessulanum"],["Eschen-Ahorn","Acer negundo"],["Spitz-Ahorn","Acer platanoides"],["Spitz-Ahorn 'Cleveland'","Acer platanoides 'Cleveland'"],["Spitz-Ahorn 'Columnare'","Acer platanoides 'Columnare'"],["Spitz-Ahorn 'Emerald Queen'","Acer platanoides 'Emerald Queen'"],["Spitz-Ahorn 'Olmsted'","Acer platanoides 'Olmsted'"],["Blut-Ahorn","Acer platanoides 'Faassen's Black'"],["Berg-Ahorn","Acer pseudoplatanus"],["Rot-Ahorn","Acer rubrum"],["Silber-Ahorn","Acer saccharinum"],["Zucker-Ahorn","Acer saccharum"],["Fächer-Ahorn","Acer palmatum"],["Gewöhnliche Rosskastanie","Aesculus hippocastanum"],["Gefülltblühende Rosskastanie","Aesculus hippocastanum 'Baumannii'"],["Rotblühende Rosskastanie","Aesculus × carnea"],["Scharlach-Rosskastanie","Aesculus × carnea 'Briotii'"],["Götterbaum","Ailanthus altissima"],["Seidenbaum","Albizia julibrissin"],["Schwarz-Erle","Alnus glutinosa"],["Grau-Erle","Alnus incana"],["Purpur-Erle","Alnus × spaethii"],["Herzblättrige Erle","Alnus cordata"],["Felsenbirne","Amelanchier lamarckii"],["Hänge-Birke","Betula pendula"],["Moor-Birke","Betula pubescens"],["Himalaya-Birke","Betula utilis"],["Hainbuche","Carpinus betulus"],["Säulen-Hainbuche","Carpinus betulus 'Fastigiata'"],["Edelkastanie","Castanea sativa"],["Trompetenbaum","Catalpa bignonioides"],["Atlas-Zeder","Cedrus atlantica"],["Libanon-Zeder","Cedrus libani"],["Südlicher Zürgelbaum","Celtis australis"],["Amerikanischer Zürgelbaum","Celtis occidentalis"],["Katsurabaum","Cercidiphyllum japonicum"],["Gewöhnlicher Judasbaum","Cercis siliquastrum"],["Lawsons Scheinzypresse","Chamaecyparis lawsoniana"],["Gelbholz","Cladrastis kentukea"],["Kornelkirsche","Cornus mas"],["Baum-Hasel","Corylus colurna"],["Gewöhnliche Hasel","Corylus avellana"],["Weißdorn (Eingriffeliger)","Crataegus monogyna"],["Rotdorn","Crataegus laevigata 'Paul's Scarlet'"],["Apfeldorn","Crataegus × lavallei 'Carrierei'"],["Pflaumenblättriger Weißdorn","Crataegus persimilis 'Splendens'"],["Taschentuchbaum","Davidia involucrata"],["Ölweide","Elaeagnus angustifolia"],["Rot-Buche","Fagus sylvatica"],["Blut-Buche","Fagus sylvatica f. purpurea"],["Hänge-Buche","Fagus sylvatica 'Pendula'"],["Gemeine Esche","Fraxinus excelsior"],["Kugel-Esche","Fraxinus excelsior 'Nana'"],["Schmalblättrige Esche","Fraxinus angustifolia"],["Blumen-Esche","Fraxinus ornus"],["Rot-Esche","Fraxinus pennsylvanica"],["Ginkgo","Ginkgo biloba"],["Gleditschie","Gleditsia triacanthos"],["Dornenlose Gleditschie","Gleditsia triacanthos f. inermis"],["Geweihbaum","Gymnocladus dioicus"],["Stechpalme","Ilex aquifolium"],["Walnuss","Juglans regia"],["Schwarznuss","Juglans nigra"],["Blasenesche","Koelreuteria paniculata"],["Goldregen","Laburnum anagyroides"],["Europäische Lärche","Larix decidua"],["Japanische Lärche","Larix kaempferi"],["Amberbaum","Liquidambar styraciflua"],["Tulpenbaum","Liriodendron tulipifera"],["Magnolie (Tulpen-)","Magnolia × soulangeana"],["Kobushi-Magnolie","Magnolia kobus"],["Kultur-Apfel","Malus domestica"],["Holz-Apfel","Malus sylvestris"],["Zier-Apfel","Malus spec."],["Urweltmammutbaum","Metasequoia glyptostroboides"],["Maulbeerbaum (Weiß)","Morus alba"],["Schwarze Maulbeere","Morus nigra"],["Hopfenbuche","Ostrya carpinifolia"],["Eisenholzbaum","Parrotia persica"],["Blauglockenbaum","Paulownia tomentosa"],["Korkbaum","Phellodendron amurense"],["Gemeine Fichte","Picea abies"],["Stech-Fichte","Picea pungens"],["Serbische Fichte","Picea omorika"],["Zirbel-Kiefer","Pinus cembra"],["Schwarz-Kiefer","Pinus nigra"],["Wald-Kiefer","Pinus sylvestris"],["Weymouth-Kiefer","Pinus strobus"],["Berg-Kiefer","Pinus mugo"],["Ahornblättrige Platane","Platanus × hispanica"],["Morgenländische Platane","Platanus orientalis"],["Silber-Pappel","Populus alba"],["Grau-Pappel","Populus × canescens"],["Bastard-Pappel / Hybrid-Pappel","Populus × canadensis"],["Schwarz-Pappel","Populus nigra"],["Pyramiden-Pappel","Populus nigra 'Italica'"],["Balsam-Pappel","Populus balsamifera"],["Zitter-Pappel / Espe","Populus tremula"],["Vogel-Kirsche","Prunus avium"],["Gefülltblühende Vogel-Kirsche","Prunus avium 'Plena'"],["Kirschpflaume / Blut-Pflaume","Prunus cerasifera 'Nigra'"],["Sauer-Kirsche","Prunus cerasus"],["Pflaume / Zwetschge","Prunus domestica"],["Steinweichsel","Prunus mahaleb"],["Gewöhnliche Traubenkirsche","Prunus padus"],["Späte Traubenkirsche","Prunus serotina"],["Japanische Blütenkirsche","Prunus serrulata 'Kanzan'"],["Säulen-Kirsche","Prunus serrulata 'Amanogawa'"],["Kaukasische Flügelnuss","Pterocarya fraxinifolia"],["Douglasie","Pseudotsuga menziesii"],["Chinesische Wild-Birne","Pyrus calleryana"],["Stadtbirne","Pyrus calleryana 'Chanticleer'"],["Kultur-Birne","Pyrus communis"],["Wild-Birne","Pyrus pyraster"],["Zerr-Eiche","Quercus cerris"],["Ungarische Eiche","Quercus frainetto"],["Sumpf-Eiche","Quercus palustris"],["Trauben-Eiche","Quercus petraea"],["Flaum-Eiche","Quercus pubescens"],["Stiel-Eiche","Quercus robur"],["Säulen-Eiche","Quercus robur 'Fastigiata'"],["Rot-Eiche","Quercus rubra"],["Scharlach-Eiche","Quercus coccinea"],["Robinie","Robinia pseudoacacia"],["Kugel-Robinie","Robinia pseudoacacia 'Umbraculifera'"],["Silber-Weide","Salix alba"],["Trauer-Weide","Salix alba 'Tristis'"],["Sal-Weide","Salix caprea"],["Bruch-Weide","Salix fragilis"],["Korkenzieher-Weide","Salix matsudana 'Tortuosa'"],["Schwarzer Holunder","Sambucus nigra"],["Echte Mehlbeere","Sorbus aria"],["Eberesche / Vogelbeere","Sorbus aucuparia"],["Speierling","Sorbus domestica"],["Schwedische Mehlbeere","Sorbus intermedia"],["Elsbeere","Sorbus torminalis"],["Thüringische Mehlbeere","Sorbus × thuringiaca"],["Japanischer Schnurbaum","Styphnolobium japonicum"],["Sumpfzypresse","Taxodium distichum"],["Eibe","Taxus baccata"],["Abendländischer Lebensbaum","Thuja occidentalis"],["Riesen-Lebensbaum","Thuja plicata"],["Winter-Linde","Tilia cordata"],["Winter-Linde 'Greenspire'","Tilia cordata 'Greenspire'"],["Winter-Linde 'Rancho'","Tilia cordata 'Rancho'"],["Krim-Linde","Tilia × euchlora"],["Holländische Linde","Tilia × europaea"],["Kaiser-Linde","Tilia × europaea 'Pallida'"],["Amerikanische Linde","Tilia americana"],["Sommer-Linde","Tilia platyphyllos"],["Silber-Linde","Tilia tomentosa"],["Silber-Linde 'Brabant'","Tilia tomentosa 'Brabant'"],["Hemlocktanne","Tsuga canadensis"],["Berg-Ulme","Ulmus glabra"],["Flatter-Ulme","Ulmus laevis"],["Feld-Ulme","Ulmus minor"],["Holländische Ulme","Ulmus × hollandica"],["Resista-Ulme","Ulmus 'Resista'"],["Japanische Zelkove","Zelkova serrata"],["Kaukasische Zelkove","Zelkova carpinifolia"]];
+const SCHAEDEN={"Wurzel / Stammfuß":["Wurzelanläufe beschädigt","Bodenhebung / Wurzelanhebung","Pilzfruchtkörper am Stammfuß","Fäule am Stammfuß","Bodenverdichtung / Versiegelung","Schiefstand"],"Stamm":["Rindenschaden / Anfahrschaden","Riss / Längsriss","Höhlung","Pilzfruchtkörper am Stamm","Faulstelle / Morschung","Druckzwiesel mit Rindeneinschluss","Krebs / Rindennekrose","Efeu / Bewuchs"],"Krone":["Totholz","Starkastbruch / Abbruch","Kronensicherung vorhanden","Lichtraumprofil nicht frei","Hänger / lose Äste","Mistelbefall","Schädlings- oder Krankheitsbefall","Einseitige Krone"]};
+const MASSN=["Totholzentfernung","Kronenpflege","Lichtraumprofil herstellen","Kroneneinkürzung","Kronensicherung einbauen/prüfen","Entlastungsschnitt","Fällung","Eingehende Untersuchung","Verbesserung Wurzelraum","Pilz-/Schädlingsbekämpfung","Nachpflanzung","Sonstige"];
+const DRING=[["sofort","sofort (Gefahr im Verzug)"],["3m","kurzfristig (≤ 3 Monate)"],["12m","mittelfristig (≤ 12 Monate)"],["lang","bei nächster Pflege"]];
+const VS={ok:"verkehrssicher",ein:"eingeschränkt verkehrssicher",nicht:"nicht verkehrssicher"};
+const VITAL={"0":"0 – Exploration","1":"1 – Degeneration","2":"2 – Stagnation","3":"3 – Resignation","4":"abgestorben"};
+
+let ARTALL=ARTEN;
+function artLists(){
+ const seen=new Set(ARTEN.map(a=>a[0]+'|'+a[1]));const own=[];
+ for(const t of trees.values()){if(!t.artDe&&!t.artLat)continue;const k=(t.artDe||'')+'|'+(t.artLat||'');if(!seen.has(k)){seen.add(k);own.push([t.artDe||'',t.artLat||''])}}
+ ARTALL=[...ARTEN,...own];
+ $('#artDeList').innerHTML=ARTALL.filter(a=>a[0]).map(a=>`<option value="${esc(a[0])}" label="${esc(a[1])}">`).join('');
+ $('#artLatList').innerHTML=ARTALL.filter(a=>a[1]).map(a=>`<option value="${esc(a[1])}" label="${esc(a[0])}">`).join('');
+}
+$('#schaeden').innerHTML=Object.entries(SCHAEDEN).map(([g,l])=>`<p class="hint" style="margin:10px 0 6px;font-weight:600">${esc(g)}</p><div class="chk">${l.map(s=>`<label><input type="checkbox" value="${esc(s)}">${esc(s)}</label>`).join('')}</div>`).join('');
+
+/* ---------- Speicher ---------- */
+let trees=new Map(), store=null;
+const toast=(t,ms=3200)=>{const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),ms)};
+
+function idbStore(){
+ let dbp=null;
+ const open=()=>dbp||(dbp=new Promise((res,rej)=>{const r=indexedDB.open('baumkataster',1);r.onupgradeneeded=()=>{r.result.createObjectStore('baeume',{keyPath:'id'});r.result.createObjectStore('fotos',{keyPath:'id'})};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
+ const tx=async(s,m,fn)=>{const d=await open();return new Promise((res,rej)=>{const t=d.transaction(s,m);const r=fn(t.objectStore(s));t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error)})};
+ return{
+  mode:'local',
+  async start(cb){const all=await tx('baeume','readonly',s=>s.getAll());all.forEach(t=>trees.set(t.id,t));cb()},
+  async save(t){await tx('baeume','readwrite',s=>s.put(t));trees.set(t.id,t);render()},
+  async del(id){await tx('baeume','readwrite',s=>s.delete(id));trees.delete(id);render()},
+  async photos(bid){const all=await tx('fotos','readonly',s=>s.getAll());return all.filter(p=>p.baumId===bid).sort((a,b)=>a.t-b.t)},
+  async addPhoto(p){await tx('fotos','readwrite',s=>s.put(p))},
+  async delPhoto(id){await tx('fotos','readwrite',s=>s.delete(id))}
+ }
+}
+function memStore(){const ph=new Map();return{mode:'mem',async start(cb){cb()},async save(t){trees.set(t.id,t);render()},async del(id){trees.delete(id);render()},async photos(b){return[...ph.values()].filter(p=>p.baumId===b)},async addPhoto(p){ph.set(p.id,p)},async delPhoto(id){ph.delete(id)}}}
+function cloudStore(db){
+ const retry=async f=>{try{return await f()}catch(e){if(e&&e.code==='unavailable'){await new Promise(r=>setTimeout(r,600+Math.random()*800));return f()}throw e}};
+ return{
+  mode:'cloud',
+  start(cb){
+   let first=true;
+   const timer=setTimeout(()=>{showWarn('Die gespeicherten Bäume sind gerade nicht erreichbar. Die Liste kann unvollständig sein.')},10000);
+   db.collection('baeume').onSnapshot(snap=>{
+    trees=new Map(snap.docs.map(d=>[d.id,{...d.data(),id:d.id}]));
+    if(!snap.metadata.fromCache){clearTimeout(timer);hideWarn()}
+    if(first){first=false;cb()}else render();
+   },e=>{clearTimeout(timer);showWarn('Verbindung zum Datenspeicher verloren. Änderungen werden nicht mehr gespeichert – bitte Seite später neu öffnen.');if(first){first=false;cb()}});
+  },
+  async save(t){await retry(()=>db.doc('baeume/'+t.id).set(JSON.parse(JSON.stringify(t))))},
+  async del(id){await retry(()=>db.doc('baeume/'+id).delete());const ps=await this.photos(id);for(const p of ps)await this.delPhoto(p.id)},
+  async photos(bid){const s=await retry(()=>db.collection('fotos').where('baumId','==',bid).get());return s.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>a.t-b.t)},
+  async addPhoto(p){await retry(()=>db.doc('fotos/'+p.id).set(p))},
+  async delPhoto(id){await retry(()=>db.doc('fotos/'+id).delete())}
+ }
+}
+const showWarn=t=>{const w=$('#warn');w.textContent=t;w.hidden=false};
+const hideWarn=()=>{$('#warn').hidden=true};
+const errMsg=e=>e&&e.code==='quota_exceeded'?'Speicher voll: Bitte alte Fotos löschen oder eine Sicherung anlegen.':e&&e.code==='invalid_argument'?'Keine Schreibrechte oder Eintrag zu groß.':'Speichern fehlgeschlagen. Bitte erneut versuchen.';
+
+async function boot(){
+ let db=null;
+ if(window.claude&&typeof window.claude.use==='function'){try{db=await window.claude.use('db')}catch(e){db=null}}
+ if(db){store=cloudStore(db);$('#mode').textContent='Gespeichert im geteilten Kataster – alle mit Zugriff sehen dieselben Bäume'}
+ else{
+  try{store=idbStore();await store.start(()=>{});localMode=true;setMode();render();bindAfter();checkBackup();try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}return}
+  catch(e){store=memStore();showWarn('Dieser Browser erlaubt kein Speichern. Daten gehen beim Schließen verloren – bitte vorher exportieren.');$('#mode').textContent='Nicht dauerhaft gespeichert'}
+ }
+ store.start(()=>{render();bindAfter()});
+}
+let bound=false;
+function bindAfter(){if(bound)return;bound=true}
+
+/* ---------- Auswertung ---------- */
+const openM=t=>(t.massnahmen||[]).filter(m=>!m.erledigt);
+const isDue=t=>t.kNext&&t.kNext<=today();
+const hasNow=t=>openM(t).some(m=>m.dring==='sofort');
+const matchF=(t,f)=>f==='alle'||(f==='faellig'&&isDue(t))||(f==='offen'&&openM(t).length)||(f==='sofort'&&hasNow(t))||(f==='nicht'&&t.vs==='nicht')||(f==='ein'&&t.vs==='ein')||(f==='unters'&&t.unters==='ja');
+const natCmp=(a,b)=>String(a||'').localeCompare(String(b||''),'de',{numeric:true});
+const dm=t=>t.umfang?Math.round(t.umfang/Math.PI):null;
+
+function render(){
+ const all=[...trees.values()];
+ $('#sAll').textContent=all.length;
+ $('#sDue').textContent=all.filter(isDue).length;
+ $('#sNow').textContent=all.filter(hasNow).length;
+ $('#sBad').textContent=all.filter(t=>t.vs==='nicht').length;
+ const objs=[...new Set(all.map(t=>t.objekt).filter(Boolean))].sort(natCmp);
+ const fo=$('#fObj'),cur=fo.value;
+ fo.innerHTML='<option value="">Alle Objekte</option>'+objs.map(o=>`<option${o===cur?' selected':''}>${esc(o)}</option>`).join('');
+ $('#objList').innerHTML=objs.map(o=>`<option value="${esc(o)}">`).join('');
+ $('#werList').innerHTML=[...new Set(all.map(t=>t.kWer).filter(Boolean))].map(o=>`<option value="${esc(o)}">`).join('');
+ const q=$('#q').value.trim().toLowerCase(),f=$('#fStatus').value,ob=fo.value,so=$('#sort').value;
+ let rows=all.filter(t=>matchF(t,f)&&(!ob||t.objekt===ob)&&(!q||[t.nr,t.artDe,t.artLat,t.objekt,t.adresse,t.notiz,t.befund,t.kWer].join(' ').toLowerCase().includes(q)));
+ rows.sort(so==='next'?(a,b)=>(a.kNext||'9999').localeCompare(b.kNext||'9999'):so==='art'?(a,b)=>natCmp(a.artDe,b.artDe):so==='neu'?(a,b)=>(b.geaendert||0)-(a.geaendert||0):(a,b)=>natCmp(a.nr,b.nr));
+ const L=$('#list');
+ if(!all.length){L.innerHTML=`<div class="empty"><h2>Noch keine Bäume erfasst</h2><p>Lege den ersten Baum an oder lies eine Sicherung ein.</p><p><button class="btn pri" id="eNew">+ Ersten Baum erfassen</button> <button class="btn" id="eDemo">Beispieldaten ansehen</button></p><p class="sample">Beispieldaten sind 4 erfundene Bäume zum Ausprobieren und lassen sich danach einzeln löschen.</p></div>`;$('#eNew').onclick=()=>openForm();$('#eDemo').onclick=demo}
+ else if(!rows.length)L.innerHTML='<div class="empty">Keine Bäume passen zu Suche oder Filter.</div>';
+ else L.innerHTML=rows.map(t=>{const om=openM(t);const tags=[];
+  if(hasNow(t))tags.push('<span class="tag r">Maßnahme sofort</span>');else if(om.length)tags.push(`<span class="tag a">${om.length} Maßnahme${om.length>1?'n':''} offen</span>`);
+  if(isDue(t))tags.push('<span class="tag w">Kontrolle fällig</span>');
+  if(t.unters==='ja')tags.push('<span class="tag w">Untersuchung</span>');
+  return `<button class="tree" data-id="${esc(t.id)}"><span class="dot ${esc(t.vs||'')}" title="${esc(VS[t.vs]||'Verkehrssicherheit offen')}"></span><h3>Nr. ${esc(t.nr)} · ${esc(t.artDe||'Art offen')} <em>${esc(t.artLat)}</em></h3><span class="tags">${tags.join('')}</span><span class="meta">${t.objekt?`<span>${esc(t.objekt)}</span>`:''}${t.adresse?`<span>${esc(t.adresse)}</span>`:''}${t.umfang?`<span>StU ${deNum(t.umfang,0)} cm · Ø ${dm(t)} cm</span>`:''}${t.hoehe?`<span>H ${deNum(t.hoehe)} m</span>`:''}${t.vital?`<span>Vitalität ${esc(VITAL[t.vital]||t.vital)}</span>`:''}${t.kNext?`<span>nächste Kontrolle ${deDate(t.kNext)}</span>`:''}${t.fotos?`<span>${t.fotos} Foto${t.fotos>1?'s':''}</span>`:''}</span></button>`}).join('');
+ drawMap();checkBackup();artLists();
+}
+$('#list').addEventListener('click',e=>{const b=e.target.closest('.tree');if(b)openForm(trees.get(b.dataset.id))});
+['#q','#fStatus','#fObj','#sort'].forEach(s=>$(s).addEventListener('input',render));
+$$('.stat').forEach(b=>b.onclick=()=>{$('#fStatus').value=b.dataset.q;showTab('list');render()});
+
+/* ---------- Karte ---------- */
+let map=null,layer=null,tilesOk=false,tileErr=0,picking=false;
+function initMap(){
+ if(map)return;
+ if(!window.L){const n=$('#tileNote');n.textContent='Die Karte konnte nicht geladen werden (keine Internetverbindung?). Erfassen, Liste und Export funktionieren trotzdem.';n.hidden=false;$('#map').hidden=true;return}
+ map=L.map('map',{zoomControl:true}).setView([51.16,10.45],6);
+ const tl=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,crossOrigin:'anonymous',attribution:'© OpenStreetMap'}).addTo(map);
+ tl.on('tileload',()=>{tilesOk=true;$('#tileNote').hidden=true});
+ tl.on('tileerror',()=>{if(++tileErr>2&&(!tilesOk||!navigator.onLine))$('#tileNote').hidden=false});
+ layer=L.layerGroup().addTo(map);
+ map.on('click',e=>{if(!picking)return;$('#lat').value=e.latlng.lat.toFixed(6);$('#lng').value=e.latlng.lng.toFixed(6);endPick();toast('Standort übernommen')});
+ drawMap(true);
+}
+function drawMap(fit){
+ if(!map)return;layer.clearLayers();const pts=[];
+ for(const t of trees.values()){if(t.lat==null||t.lng==null)continue;const c=t.vs==='nicht'?'#c92a2a':t.vs==='ein'?'#d69e00':t.vs==='ok'?'#2f9e44':'#868e96';
+  const r=Math.max(6,Math.min(16,(t.krone||6)/1.2));
+  const m=L.circleMarker([t.lat,t.lng],{radius:r,color:'#fff',weight:2,fillColor:c,fillOpacity:.9}).addTo(layer);
+  m.bindTooltip(`Nr. ${esc(t.nr)} · ${esc(t.artDe||'')}`);m.on('click',()=>{if(!picking)openForm(trees.get(t.id))});pts.push([t.lat,t.lng])}
+ if(fit&&pts.length)map.fitBounds(pts,{padding:[30,30],maxZoom:18});
+}
+function showTab(v){const m=v==='map';$('#vList').hidden=m;$('#vMap').hidden=!m;$('#tList').setAttribute('aria-selected',!m);$('#tMap').setAttribute('aria-selected',m);if(m){initMap();setTimeout(()=>map&&map.invalidateSize(),50)}}
+$('#tList').onclick=()=>showTab('list');$('#tMap').onclick=()=>{showTab('map');drawMap(true)};
+function endPick(){picking=false;$('#pick').hidden=true;$('#sheet').classList.add('open');}
+$('#pickCancel').onclick=endPick;
+$('#bPick').onclick=()=>{picking=true;$('#sheet').classList.remove('open');showTab('map');$('#pick').hidden=false;const la=num($('#lat').value),ln=num($('#lng').value);if(map&&la!=null&&ln!=null)map.setView([la,ln],18);else drawMap(true)};
+$('#bGps').onclick=()=>{
+ if(!navigator.geolocation){toast('GPS ist in diesem Browser nicht verfügbar.');return}
+ toast('Suche GPS-Position …',8000);
+ navigator.geolocation.getCurrentPosition(p=>{$('#lat').value=p.coords.latitude.toFixed(6);$('#lng').value=p.coords.longitude.toFixed(6);toast(`Position übernommen (Genauigkeit ca. ${Math.round(p.coords.accuracy)} m)`)},
+  ()=>toast('GPS hier nicht erlaubt. Bitte Standort auf der Karte wählen oder Koordinaten eintragen. In der Datei-Version funktioniert GPS.',6000),{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+};
+
+/* ---------- Formular ---------- */
+let cur=null,curPhotos=[],newPhotos=[],delPhotos=[];
+const F=['nr','objekt','adresse','artDe','artLat','staemme','phase','vital','befund','erwartung','unters','kDatum','kWer','kArt','kInt','kNext','notiz'];
+const N=['lat','lng','umfang','hoehe','krone','kronenansatz','pflanzjahr'];
+function nextNr(){let mx=0;for(const t of trees.values()){const n=parseInt(String(t.nr).replace(/\D+/g,''),10);if(n>mx)mx=n}return String(mx+1)}
+function openForm(t,tmpl){
+ cur=t||null;newPhotos=[];delPhotos=[];curPhotos=[];
+ const d=t||Object.assign({nr:nextNr(),kDatum:today(),kArt:'Erstkontrolle',kInt:'12',staemme:'1'},tmpl||{});
+ if(!t&&d.kDatum&&d.kInt)d.kNext=addMonths(d.kDatum,d.kInt);
+ F.forEach(k=>$('#'+k).value=d[k]??'');N.forEach(k=>$('#'+k).value=d[k]??'');
+ $$('#schaeden input').forEach(c=>c.checked=(d.schaeden||[]).includes(c.value));
+ $$('input[name=vs]').forEach(r=>r.checked=r.value===d.vs);
+ $('#mList').innerHTML='';(d.massnahmen||[]).forEach(addM);
+ $('#hist').innerHTML=(d.historie||[]).slice().reverse().map(h=>`<li>${deDate(h.datum)} · ${esc(h.art||'Kontrolle')}${h.wer?' · '+esc(h.wer):''} · ${esc(VS[h.vs]||'Verkehrssicherheit offen')}${h.vital?' · Vitalität '+esc(h.vital):''}</li>`).join('');
+ if((d.historie||[]).length)$('#hist').insertAdjacentHTML('afterbegin','<li style="list-style:none;margin-left:-18px;font-weight:600">Frühere Kontrollen</li>');
+ $('#fTitle').textContent=t?`Baum Nr. ${t.nr}`:'Baum erfassen';
+ $('#fDel').hidden=!t;$('#fCopy').hidden=!t;
+ updD();renderPhotos();
+ $('#sheet').classList.add('open');$('#sheet').scrollTop=0;
+ if(t)store.photos(t.id).then(p=>{if(cur===t){curPhotos=p;renderPhotos()}}).catch(()=>{$('#phHint').textContent='Fotos konnten nicht geladen werden.'});
+}
+function closeForm(){$('#sheet').classList.remove('open');cur=null}
+$('#fClose').onclick=closeForm;$('#fCancel').onclick=closeForm;
+$('#bNew').onclick=()=>openForm();
+const updD=()=>{const u=num($('#umfang').value);$('#dHint').textContent=u?`Stammdurchmesser ≈ ${Math.round(u/Math.PI)} cm`:'Durchmesser wird berechnet'};
+$('#umfang').addEventListener('input',updD);
+const sugNext=()=>{const d=$('#kDatum').value,i=$('#kInt').value;if(d&&i)$('#kNext').value=addMonths(d,i)};
+$('#kDatum').addEventListener('change',sugNext);$('#kInt').addEventListener('change',sugNext);
+const norm=s=>String(s||'').trim().toLowerCase().replace(/[‘’´`]/g,"'").replace(/\s+/g,' ');
+function linkArt(from,to,i,fix){
+ const v=norm($(from).value);if(!v)return;
+ const a=ARTALL.find(x=>norm(x[i])===v);if(!a)return;
+ const o=$(to).value.trim();
+ // Gegenfeld setzen, wenn leer oder bisher ein Katalogwert (also nicht von Hand abweichend eingetragen)
+ if(!o||ARTALL.some(x=>norm(x[1-i])===norm(o)))$(to).value=a[1-i];
+ if(fix)$(from).value=a[i];
+}
+['input','change'].forEach(ev=>{$('#artDe').addEventListener(ev,()=>linkArt('#artDe','#artLat',0,ev==='change'));$('#artLat').addEventListener(ev,()=>linkArt('#artLat','#artDe',1,ev==='change'))});
+
+function addM(m){
+ m=m||{id:uid(),art:'',dring:'12m',frist:'',erledigt:false};
+ const r=document.createElement('div');r.className='mrow'+(m.erledigt?' done':'');r.dataset.id=m.id||uid();r.dataset.am=m.erledigtAm||'';
+ r.innerHTML=`<label class="f">Maßnahme<input class="ma" list="massnList" value="${esc(m.art)}" placeholder="auswählen oder eintragen"></label>
+ <label class="f">Dringlichkeit<select class="md">${DRING.map(([v,l])=>`<option value="${v}"${v===m.dring?' selected':''}>${l}</option>`).join('')}</select></label>
+ <label class="f">Frist<input class="mf" type="date" value="${esc(m.frist)}"></label>
+ <label class="mdone"><input type="checkbox" class="me"${m.erledigt?' checked':''}> erledigt${m.erledigtAm?' '+deDate(m.erledigtAm):''}</label>
+ <button type="button" class="xbtn" aria-label="Maßnahme entfernen">✕</button>`;
+ r.querySelector('.xbtn').onclick=()=>r.remove();
+ r.querySelector('.me').onchange=e=>{r.classList.toggle('done',e.target.checked);r.dataset.am=e.target.checked?today():''};
+ r.querySelector('.md').onchange=e=>{const f=r.querySelector('.mf');if(!f.value){const k={sofort:0,'3m':3,'12m':12}[e.target.value];if(k!=null)f.value=k?addMonths(today(),k):today()}};
+ $('#mList').appendChild(r);
+}
+document.body.insertAdjacentHTML('beforeend',`<datalist id="massnList">${MASSN.map(m=>`<option value="${esc(m)}">`).join('')}</datalist>`);
+$('#mAdd').onclick=()=>{addM();const rs=$$('#mList .mrow');rs[rs.length-1].querySelector('.ma').focus()};
+
+function renderPhotos(){
+ const all=[...curPhotos.filter(p=>!delPhotos.includes(p.id)),...newPhotos];
+ $('#photos').innerHTML=all.map(p=>`<div class="ph"><img src="${esc(p.data)}" alt="Baumfoto"><button type="button" data-del="${esc(p.id)}" aria-label="Foto löschen">✕</button></div>`).join('')+`<label class="addph">+ Foto aufnehmen / hinzufügen<input type="file" id="phIn" accept="image/*" multiple></label>`;
+ $('#phIn').onchange=async e=>{for(const f of e.target.files){try{newPhotos.push({id:uid(),data:await shrink(f),t:Date.now(),datum:today()})}catch(x){toast('Foto konnte nicht gelesen werden.')}}renderPhotos()};
+}
+$('#photos').addEventListener('click',e=>{const d=e.target.closest('[data-del]');if(d){const id=d.dataset.del;if(newPhotos.some(p=>p.id===id))newPhotos=newPhotos.filter(p=>p.id!==id);else delPhotos.push(id);renderPhotos();return}
+ const i=e.target.closest('.ph img');if(i){$('#lb img').src=i.src;$('#lb').classList.add('open')}});
+$('#lb').onclick=()=>$('#lb').classList.remove('open');
+function shrink(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file);const im=new Image();im.onload=()=>{const s=Math.min(1,1280/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);let q=.72,d=c.toDataURL('image/jpeg',q);while(d.length>230000&&q>.3){q-=.12;d=c.toDataURL('image/jpeg',q)}res(d)};im.onerror=rej;im.src=u})}
+
+function collect(){
+ const o=cur?JSON.parse(JSON.stringify(cur)):{id:uid(),erstellt:Date.now(),historie:[]};
+ F.forEach(k=>o[k]=$('#'+k).value.trim());N.forEach(k=>o[k]=num($('#'+k).value));
+ o.schaeden=$$('#schaeden input:checked').map(c=>c.value);
+ o.vs=($$('input[name=vs]').find(r=>r.checked)||{}).value||'';
+ o.massnahmen=$$('#mList .mrow').map(r=>({id:r.dataset.id,art:r.querySelector('.ma').value.trim(),dring:r.querySelector('.md').value,frist:r.querySelector('.mf').value,erledigt:r.querySelector('.me').checked,erledigtAm:r.dataset.am||''})).filter(m=>m.art);
+ if(cur&&cur.kDatum&&o.kDatum&&o.kDatum!==cur.kDatum){(o.historie=o.historie||[]).push({datum:cur.kDatum,art:cur.kArt,wer:cur.kWer,vs:cur.vs,vital:cur.vital,befund:cur.befund})}
+ o.geaendert=Date.now();
+ return o;
+}
+let saving=false;
+$('#form').onsubmit=async e=>{
+ e.preventDefault();if(saving)return;
+ const o=collect();
+ if(!o.nr){toast('Bitte eine Baumnummer eintragen.');return}
+ const dup=[...trees.values()].find(t=>t.id!==o.id&&String(t.nr).trim().toLowerCase()===o.nr.toLowerCase()&&(t.objekt||'')===(o.objekt||''));
+ if(dup&&!(await ask(`Die Nummer ${o.nr} gibt es${o.objekt?' im Objekt '+o.objekt:''} schon. Trotzdem speichern?`)))return;
+ saving=true;
+ try{
+  for(const p of newPhotos)await store.addPhoto({...p,baumId:o.id});
+  for(const id of delPhotos)await store.delPhoto(id);
+  o.fotos=curPhotos.filter(p=>!delPhotos.includes(p.id)).length+newPhotos.length;
+  await store.save(o);
+  closeForm();toast(`Baum Nr. ${o.nr} gespeichert`);
+ }catch(x){toast(errMsg(x),6000)}finally{saving=false}
+};
+$('#fDel').onclick=async()=>{if(!cur)return;const t=cur;if(!(await ask(`Baum Nr. ${t.nr} (${t.artDe||'ohne Art'}) mit allen Fotos endgültig löschen?`)))return;try{await store.del(t.id);closeForm();toast('Baum gelöscht')}catch(x){toast(errMsg(x),6000)}};
+$('#fCopy').onclick=()=>{const t=cur;closeForm();openForm(null,{artDe:t.artDe,artLat:t.artLat,objekt:t.objekt,adresse:t.adresse,kWer:t.kWer,kInt:t.kInt,phase:t.phase,erwartung:t.erwartung});toast('Neuer Baum mit übernommener Art und Objekt')};
+
+function ask(t){return new Promise(res=>{$('#dlgT').textContent=t;$('#dlg').classList.add('open');const done=v=>{$('#dlg').classList.remove('open');res(v)};$('#dlgYes').onclick=()=>done(true);$('#dlgNo').onclick=()=>done(false);$('#dlgYes').focus()})}
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if($('#lb').classList.contains('open'))$('#lb').classList.remove('open');else if($('#dlg').classList.contains('open'))$('#dlgNo').click();else if($('#menu').classList.contains('open'))$('#menu').classList.remove('open');else if($('#sheet').classList.contains('open'))closeForm()});
+
+/* ---------- Export ---------- */
+const COLS=[["Baum-Nr.",t=>t.nr],["Objekt",t=>t.objekt],["Lage",t=>t.adresse],["Breitengrad",t=>t.lat],["Längengrad",t=>t.lng],["Baumart",t=>t.artDe],["Botanischer Name",t=>t.artLat],["Stammumfang (cm)",t=>t.umfang],["Stammdurchmesser (cm)",dm],["Stämme",t=>({1:'einstämmig',2:'zweistämmig',3:'mehrstämmig'}[t.staemme]||'')],["Höhe (m)",t=>t.hoehe],["Kronen-Ø (m)",t=>t.krone],["Kronenansatz (m)",t=>t.kronenansatz],["Pflanzjahr",t=>t.pflanzjahr],["Entwicklungsphase",t=>t.phase],["Vitalität",t=>VITAL[t.vital]||''],["Schadmerkmale",t=>(t.schaeden||[]).join(', ')],["Befund",t=>t.befund],["Verkehrssicherheit",t=>VS[t.vs]||''],["Verkehrserwartung",t=>t.erwartung],["Eingehende Untersuchung",t=>({ja:'erforderlich',erfolgt:'erfolgt'}[t.unters]||'')],["Offene Maßnahmen",t=>openM(t).map(m=>m.art+' ('+(DRING.find(d=>d[0]===m.dring)||['',''])[1]+(m.frist?', bis '+deDate(m.frist):'')+')').join('; ')],["Letzte Kontrolle",t=>deDate(t.kDatum)],["Kontrolleur/in",t=>t.kWer],["Kontrollart",t=>t.kArt],["Nächste Kontrolle",t=>deDate(t.kNext)],["Fotos",t=>t.fotos||0],["Notizen",t=>t.notiz]];
+const MCOLS=["Baum-Nr.","Objekt","Lage","Baumart","Maßnahme","Dringlichkeit","Frist","Status","Erledigt am"];
+const sorted=()=>[...trees.values()].sort((a,b)=>natCmp(a.objekt,b.objekt)||natCmp(a.nr,b.nr));
+const treeRows=()=>sorted().map(t=>COLS.map(([,f])=>f(t)??''));
+const mRows=()=>sorted().flatMap(t=>(t.massnahmen||[]).map(m=>[t.nr,t.objekt,t.adresse,t.artDe,m.art,(DRING.find(d=>d[0]===m.dring)||['',''])[1],deDate(m.frist),m.erledigt?'erledigt':'offen',deDate(m.erledigtAm)]));
+const csv=(head,rows,sep=';')=>'﻿'+[head,...rows].map(r=>r.map(v=>{let s=typeof v==='number'?String(v).replace('.',','):String(v??'');return /[";\n\r]/.test(s)||s!==s.trim()?'"'+s.replace(/"/g,'""')+'"':s}).join(sep)).join('\r\n');
+const stamp=()=>today();
+async function download(name,data){
+ let dl=null;if(window.claude&&window.claude.use){try{dl=await window.claude.use('downloads')}catch(e){}}
+ if(dl){try{await dl.save({filename:name,data});toast('Datei gespeichert: '+name);return true}catch(e){if(e&&e.code==='declined')return false;if(e&&e.code==='rate_limited'){toast('Bitte kurz warten und erneut versuchen.');return false}}}
+ try{const b=data instanceof Blob?data:new Blob([data]);const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);toast('Download gestartet: '+name);return true}
+ catch(e){toast('Download hier nicht möglich – nutze „In Zwischenablage kopieren“.',6000);return false}
+}
+function loadXLSX(){return window.XLSX?Promise.resolve():new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=res;s.onerror=rej;document.head.appendChild(s)})}
+async function exp(x){
+ $('#menu').classList.remove('open');
+ if(!trees.size&&x!=='imp'){toast('Noch keine Bäume zum Exportieren.');return}
+ if(x==='csv')return download(`Baumkataster_${stamp()}.csv`,csv(COLS.map(c=>c[0]),treeRows()));
+ if(x==='csvm')return download(`Massnahmen_${stamp()}.csv`,csv(MCOLS,mRows()));
+ if(x==='copy'){try{await navigator.clipboard.writeText(csv(COLS.map(c=>c[0]),treeRows(),'\t').slice(1));toast('Kopiert – in Excel einfügen mit Strg+V')}catch(e){toast('Kopieren wurde blockiert.')}return}
+ if(x==='xlsx'){
+  toast('Erstelle Excel-Datei …');
+  try{await loadXLSX()}catch(e){toast('Excel-Modul nicht ladbar. Bitte CSV nutzen.');return}
+  const wb=XLSX.utils.book_new();
+  const s1=XLSX.utils.aoa_to_sheet([COLS.map(c=>c[0]),...treeRows()]);s1['!cols']=COLS.map(c=>({wch:Math.max(10,c[0].length+2)}));
+  XLSX.utils.book_append_sheet(wb,s1,'Bäume');
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([MCOLS,...mRows()]),'Maßnahmen');
+  const buf=XLSX.write(wb,{bookType:'xlsx',type:'array'});
+  return download(`Baumkataster_${stamp()}.xlsx`,new Blob([buf]));
+ }
+ if(x==='json'){
+  toast('Sammle Fotos für die Sicherung …');
+  const out={format:'baumkataster',version:1,erstellt:new Date().toISOString(),baeume:[...trees.values()],fotos:[]};
+  try{for(const t of trees.values())if(t.fotos)(await store.photos(t.id)).forEach(p=>out.fotos.push(p))}catch(e){toast('Einige Fotos fehlen in der Sicherung.')}
+  const ok=await download(`Baumkataster_Sicherung_${stamp()}.json`,JSON.stringify(out));
+  if(ok){try{localStorage.setItem('bk_last',today())}catch(e){}checkBackup()}
+  return;
+ }
+ if(x==='imp')$('#impFile').click();
+}
+$('#menu').addEventListener('click',e=>{const b=e.target.closest('button[data-x]');if(b)exp(b.dataset.x)});
+$('#bExp').onclick=e=>{const m=$('#menu'),r=e.currentTarget.getBoundingClientRect();m.style.top=(r.bottom+window.scrollY+6)+'px';m.style.left=Math.max(8,Math.min(r.left,window.innerWidth-260))+'px';m.classList.toggle('open');e.stopPropagation()};
+document.addEventListener('click',e=>{if(!e.target.closest('#menu'))$('#menu').classList.remove('open')});
+$('#impFile').onchange=async e=>{
+ const f=e.target.files[0];e.target.value='';if(!f)return;
+ let d;try{d=JSON.parse(await f.text())}catch(x){toast('Die Datei ist keine gültige Sicherung.');return}
+ if(!d||d.format!=='baumkataster'||!Array.isArray(d.baeume)){toast('Die Datei ist keine Baumkataster-Sicherung.');return}
+ const neu=d.baeume.filter(t=>t&&t.id&&!trees.has(t.id)).length,upd=d.baeume.length-neu;
+ if(!(await ask(`${d.baeume.length} Bäume einlesen? ${neu} neu, ${upd} vorhandene werden durch die Fassung aus der Sicherung ersetzt.`)))return;
+ let ok=0;try{for(const t of d.baeume){if(!t||!t.id)continue;await store.save(t);ok++}for(const p of (d.fotos||[]))if(p&&p.id&&p.baumId&&typeof p.data==='string'&&p.data.startsWith('data:image/'))await store.addPhoto(p);toast(`${ok} Bäume eingelesen`)}catch(x){toast(errMsg(x)+` (${ok} eingelesen)`,6000)}
+};
+
+async function demo(){
+ const base=[[51.3397,12.3731],[51.33985,12.37355],[51.3400,12.3740],[51.33955,12.37265]];
+ const T=[["1","Winter-Linde","Tilia cordata",182,18,11,"Reifephase","0","ok",[],[],"Lindenallee, Westseite"],["2","Rosskastanie","Aesculus hippocastanum",251,21,14,"Alterungsphase","2","ein",["Totholz","Rindenschaden / Anfahrschaden"],[{art:"Totholzentfernung",dring:"3m"}],"Lindenallee, vor Spielplatz"],["3","Stiel-Eiche","Quercus robur",310,24,18,"Reifephase","1","nicht",["Pilzfruchtkörper am Stammfuß","Höhlung"],[{art:"Eingehende Untersuchung",dring:"sofort"},{art:"Kroneneinkürzung",dring:"3m"}],"Wiese am Teich"],["4","Spitz-Ahorn","Acer platanoides",95,12,7,"Jugendphase","0","ok",["Lichtraumprofil nicht frei"],[{art:"Lichtraumprofil herstellen",dring:"12m"}],"Parkplatz Nord"]];
+ const off=[-13,-6,-11,-2];
+ for(let i=0;i<T.length;i++){const a=T[i];const kd=addMonths(today(),off[i]);const t={id:uid(),nr:a[0],objekt:"Beispiel – Stadtpark",adresse:a[11],lat:base[i][0],lng:base[i][1],artDe:a[1]==='Rosskastanie'?'Gewöhnliche Rosskastanie':a[1],artLat:a[2],umfang:a[3],hoehe:a[4],krone:a[5],staemme:'1',phase:a[6],vital:a[7],vs:a[8],schaeden:a[9],massnahmen:a[10].map(m=>({id:uid(),...m,frist:addMonths(today(),m.dring==='sofort'?0:m.dring==='3m'?3:12),erledigt:false,erledigtAm:''})),kDatum:kd,kWer:"Beispiel",kArt:"Regelkontrolle",kInt:"12",kNext:addMonths(kd,12),unters:a[8]==='nicht'?'ja':'',erwartung:'hoch',notiz:'Beispieldatensatz',historie:[],erstellt:Date.now(),geaendert:Date.now(),fotos:0};
+  try{await store.save(t)}catch(x){toast(errMsg(x));return}}
+ toast('4 Beispielbäume angelegt');
+}
+
+let localMode=false;
+function setMode(){if(!localMode)return;$('#mode').textContent=(navigator.onLine?'':'Offline · ')+'Gespeichert auf diesem Gerät – funktioniert ohne Internet'}
+addEventListener('online',setMode);addEventListener('offline',setMode);
+function checkBackup(){
+ const b=$('#bkNote');if(!localMode||!trees.size){b.hidden=true;return}
+ let last=null;try{last=localStorage.getItem('bk_last')}catch(e){}
+ const days=last?Math.floor((new Date(today())-new Date(last))/864e5):null;
+ if(days!==null&&days<7){b.hidden=true;return}
+ $('#bkTxt').textContent=last?`Letzte Sicherung vor ${days} Tagen. Die Daten liegen nur auf diesem Gerät – bitte regelmäßig sichern (z. B. in die Cloud oder per Mail an dich).`:'Noch keine Sicherung gespeichert. Die Daten liegen nur auf diesem Gerät – bei Verlust oder Defekt des Geräts wären sie weg.';
+ b.hidden=false;
+}
+$('#bkBtn').onclick=()=>exp('json');
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')&&window.top===window){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+boot();
+}
+</script>
+</body>
+</html>
