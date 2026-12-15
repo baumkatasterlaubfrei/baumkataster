@@ -1,4 +1,4 @@
-# Baumkataster
+# LAUBFREI Baumkataster
 
 Offline-App zur Erfassung und Kontrolle von Bäumen (angelehnt an die FLL-Baumkontrollrichtlinie).
 
