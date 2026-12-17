@@ -785,6 +785,13 @@ label.f textarea{min-height:90px;resize:vertical}
 #dlg p{margin:0 0 16px}
 #dlg .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 #lb img{max-width:100%;max-height:90vh;border-radius:8px}
+#syDlg{position:fixed;inset:0;z-index:3000;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:16px;overflow-y:auto}
+#syDlg.open{display:flex}
+#syDlg .box{background:var(--bg);border-radius:14px;padding:20px;max-width:480px;width:100%;display:flex;flex-direction:column;gap:12px}
+#syDlg h2{font-size:22px}
+#syDlg ol{margin:0;padding-left:20px;font-size:14px}
+#syDlg .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+#sySt{font-weight:600}
 #menu{position:absolute;z-index:1500;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px;display:none;min-width:240px;box-shadow:0 10px 30px rgba(0,0,0,.2)}
 #menu.open{display:block}
 #menu button{display:block;width:100%;text-align:start;border:0;background:none;padding:10px 12px;border-radius:8px;min-height:44px}
@@ -954,9 +961,26 @@ label.f textarea{min-height:90px;resize:vertical}
  <button data-x="json">Sicherung speichern (.json, mit Fotos)</button>
  <button data-x="imp">Sicherung einlesen …</button>
  <button data-x="copy">Baumliste in Zwischenablage kopieren</button>
+ <hr>
+ <button data-x="sync">Geräte-Abgleich (Handy ↔ iPad) …</button>
  <input type="file" id="impFile" accept=".json,application/json" hidden>
 </div>
 <div id="dlg"><div class="box"><p id="dlgT"></p><div class="row"><button class="btn" id="dlgNo">Abbrechen</button><button class="btn pri" id="dlgYes">OK</button></div></div></div>
+<div id="syDlg" role="dialog" aria-modal="true" aria-labelledby="syH"><div class="box">
+ <h2 id="syH">Geräte-Abgleich</h2>
+ <p class="hint">Bäume und Fotos werden in deinem privaten GitHub-Speicher abgelegt und zwischen Handy und iPad abgeglichen, sobald Internet da ist. Ohne Netz arbeitest du wie gewohnt weiter.</p>
+ <label class="f">Speicherort (GitHub-Konto/Repo)<input id="syRepo" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="konto/repo"></label>
+ <label class="f">Zugangsschlüssel (Token)<input id="syTok" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…"></label>
+ <ol class="hint">
+  <li>Schlüssel anlegen: <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a></li>
+  <li>Name z. B. „Baumkataster“, Ablauf z. B. 1 Jahr.</li>
+  <li>Repository access: „Only select repositories“ → <b>baumkataster-daten</b>.</li>
+  <li>Permissions → Repository → <b>Contents: Read and write</b>.</li>
+  <li>„Generate token“, Schlüssel kopieren und hier einfügen. Derselbe Schlüssel funktioniert auf Handy und iPad.</li>
+ </ol>
+ <p id="sySt" class="hint"></p>
+ <div class="row"><button class="btn" id="syOff">Trennen</button><button class="btn" id="syClose">Schließen</button><button class="btn pri" id="syGo">Verbinden &amp; abgleichen</button></div>
+</div></div>
 <div id="lb"><img alt="Foto"></div>
 <div id="toast" role="status"></div>
 <datalist id="artDeList"></datalist><datalist id="artLatList"></datalist><datalist id="objList"></datalist><datalist id="werList"></datalist>
@@ -1020,11 +1044,16 @@ function idbStore(){
  return{
   mode:'local',
   async start(cb){const all=await tx('baeume','readonly',s=>s.getAll());all.forEach(t=>trees.set(t.id,t));cb()},
-  async save(t){await tx('baeume','readwrite',s=>s.put(t));trees.set(t.id,t);render()},
-  async del(id){await tx('baeume','readwrite',s=>s.delete(id));trees.delete(id);render()},
+  async save(t){await tx('baeume','readwrite',s=>s.put(t));trees.set(t.id,t);render();syncSoon()},
+  async del(id){await tx('baeume','readwrite',s=>s.delete(id));for(const p of await this.photos(id))await tx('fotos','readwrite',s=>s.delete(p.id));trees.delete(id);render();syncSoon()},
   async photos(bid){const all=await tx('fotos','readonly',s=>s.getAll());return all.filter(p=>p.baumId===bid).sort((a,b)=>a.t-b.t)},
-  async addPhoto(p){await tx('fotos','readwrite',s=>s.put(p))},
-  async delPhoto(id){await tx('fotos','readwrite',s=>s.delete(id))}
+  async addPhoto(p){await tx('fotos','readwrite',s=>s.put(p));syncSoon()},
+  async delPhoto(id){await tx('fotos','readwrite',s=>s.delete(id));syncSoon()},
+  all:s=>tx(s,'readonly',x=>x.getAll()),
+  keys:s=>tx(s,'readonly',x=>x.getAllKeys()),
+  get:(s,id)=>tx(s,'readonly',x=>x.get(id)),
+  put:(s,o)=>tx(s,'readwrite',x=>x.put(o)),
+  rm:(s,id)=>tx(s,'readwrite',x=>x.delete(id))
  }
 }
 function memStore(){const ph=new Map();return{mode:'mem',async start(cb){cb()},async save(t){trees.set(t.id,t);render()},async del(id){trees.delete(id);render()},async photos(b){return[...ph.values()].filter(p=>p.baumId===b)},async addPhoto(p){ph.set(p.id,p)},async delPhoto(id){ph.delete(id)}}}
@@ -1057,7 +1086,7 @@ async function boot(){
  if(window.claude&&typeof window.claude.use==='function'){try{db=await window.claude.use('db')}catch(e){db=null}}
  if(db){store=cloudStore(db);$('#mode').textContent='Gespeichert im geteilten Kataster – alle mit Zugriff sehen dieselben Bäume'}
  else{
-  try{store=idbStore();await store.start(()=>{});localMode=true;setMode();render();bindAfter();checkBackup();try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}return}
+  try{store=idbStore();await store.start(()=>{});localMode=true;setMode();render();bindAfter();checkBackup();syncNow();try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}return}
   catch(e){store=memStore();showWarn('Dieser Browser erlaubt kein Speichern. Daten gehen beim Schließen verloren – bitte vorher exportieren.');$('#mode').textContent='Nicht dauerhaft gespeichert'}
  }
  store.start(()=>{render();bindAfter()});
@@ -1229,7 +1258,7 @@ $('#fDel').onclick=async()=>{if(!cur)return;const t=cur;if(!(await ask(`Baum Nr.
 $('#fCopy').onclick=()=>{const t=cur;closeForm();openForm(null,{artDe:t.artDe,artLat:t.artLat,objekt:t.objekt,adresse:t.adresse,kWer:t.kWer,kInt:t.kInt,phase:t.phase,erwartung:t.erwartung});toast('Neuer Baum mit übernommener Art und Objekt')};
 
 function ask(t){return new Promise(res=>{$('#dlgT').textContent=t;$('#dlg').classList.add('open');const done=v=>{$('#dlg').classList.remove('open');res(v)};$('#dlgYes').onclick=()=>done(true);$('#dlgNo').onclick=()=>done(false);$('#dlgYes').focus()})}
-document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if($('#lb').classList.contains('open'))$('#lb').classList.remove('open');else if($('#dlg').classList.contains('open'))$('#dlgNo').click();else if($('#menu').classList.contains('open'))$('#menu').classList.remove('open');else if($('#sheet').classList.contains('open'))closeForm()});
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if($('#syDlg').classList.contains('open'))$('#syDlg').classList.remove('open');else if($('#lb').classList.contains('open'))$('#lb').classList.remove('open');else if($('#dlg').classList.contains('open'))$('#dlgNo').click();else if($('#menu').classList.contains('open'))$('#menu').classList.remove('open');else if($('#sheet').classList.contains('open'))closeForm()});
 
 /* ---------- Export ---------- */
 const COLS=[["Baum-Nr.",t=>t.nr],["Objekt",t=>t.objekt],["Lage",t=>t.adresse],["Breitengrad",t=>t.lat],["Längengrad",t=>t.lng],["Baumart",t=>t.artDe],["Botanischer Name",t=>t.artLat],["Stammumfang (cm)",t=>t.umfang],["Stammdurchmesser (cm)",dm],["Stämme",t=>({1:'einstämmig',2:'zweistämmig',3:'mehrstämmig'}[t.staemme]||'')],["Höhe (m)",t=>t.hoehe],["Kronen-Ø (m)",t=>t.krone],["Kronenansatz (m)",t=>t.kronenansatz],["Pflanzjahr",t=>t.pflanzjahr],["Entwicklungsphase",t=>t.phase],["Vitalität",t=>VITAL[t.vital]||''],["Schadmerkmale",t=>(t.schaeden||[]).join(', ')],["Befund",t=>t.befund],["Verkehrssicherheit",t=>VS[t.vs]||''],["Verkehrserwartung",t=>t.erwartung],["Eingehende Untersuchung",t=>({ja:'erforderlich',erfolgt:'erfolgt'}[t.unters]||'')],["Offene Maßnahmen",t=>openM(t).map(m=>m.art+' ('+(DRING.find(d=>d[0]===m.dring)||['',''])[1]+(m.frist?', bis '+deDate(m.frist):'')+')').join('; ')],["Letzte Kontrolle",t=>deDate(t.kDatum)],["Kontrolleur/in",t=>t.kWer],["Kontrollart",t=>t.kArt],["Nächste Kontrolle",t=>deDate(t.kNext)],["Fotos",t=>t.fotos||0],["Notizen",t=>t.notiz]];
@@ -1248,7 +1277,7 @@ async function download(name,data){
 function loadXLSX(){return window.XLSX?Promise.resolve():new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=res;s.onerror=rej;document.head.appendChild(s)})}
 async function exp(x){
  $('#menu').classList.remove('open');
- if(!trees.size&&x!=='imp'){toast('Noch keine Bäume zum Exportieren.');return}
+ if(!trees.size&&x!=='imp'&&x!=='sync'){toast('Noch keine Bäume zum Exportieren.');return}
  if(x==='csv')return download(`LAUBFREI_Baumkataster_${stamp()}.csv`,csv(COLS.map(c=>c[0]),treeRows()));
  if(x==='csvm')return download(`LAUBFREI_Massnahmen_${stamp()}.csv`,csv(MCOLS,mRows()));
  if(x==='copy'){try{await navigator.clipboard.writeText(csv(COLS.map(c=>c[0]),treeRows(),'\t').slice(1));toast('Kopiert – in Excel einfügen mit Strg+V')}catch(e){toast('Kopieren wurde blockiert.')}return}
@@ -1272,6 +1301,7 @@ async function exp(x){
   return;
  }
  if(x==='imp')$('#impFile').click();
+ if(x==='sync')syOpen();
 }
 $('#menu').addEventListener('click',e=>{const b=e.target.closest('button[data-x]');if(b)exp(b.dataset.x)});
 $('#bExp').onclick=e=>{const m=$('#menu'),r=e.currentTarget.getBoundingClientRect();m.style.top=(r.bottom+window.scrollY+6)+'px';m.style.left=Math.max(8,Math.min(r.left,window.innerWidth-260))+'px';m.classList.toggle('open');e.stopPropagation()};
@@ -1295,13 +1325,121 @@ async function demo(){
 }
 
 let localMode=false;
-function setMode(){if(!localMode)return;$('#mode').textContent=(navigator.onLine?'':'Offline · ')+'Gespeichert auf diesem Gerät – funktioniert ohne Internet'}
-addEventListener('online',setMode);addEventListener('offline',setMode);
+/* ---------- Geräte-Abgleich über ein privates GitHub-Repo ---------- */
+const SY={cfg:null,busy:false,again:false,timer:null,last:0,err:'',ns:'bk_sync'};
+try{SY.cfg=JSON.parse(localStorage.getItem('bk_sync')||'null');SY.last=+localStorage.getItem('bk_sync_last')||0}catch(e){}
+const syBase=()=>{try{const b=JSON.parse(localStorage.getItem('bk_sync_base')||'null');return b&&SY.cfg&&b.repo===SY.cfg.repo?b.map:{}}catch(e){return{}}};
+const sySetBase=m=>{try{localStorage.setItem('bk_sync_base',JSON.stringify({repo:SY.cfg.repo,map:m}))}catch(e){}};
+const syDev=()=>/iPad|Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1?'iPad':/iPhone/.test(navigator.userAgent)?'iPhone':/Android/.test(navigator.userAgent)?'Android':'Browser';
+function syText(){
+ if(SY.busy)return 'Abgleich läuft …';
+ if(SY.err)return 'Abgleich: '+SY.err;
+ if(!SY.last)return 'Abgleich eingerichtet';
+ const d=new Date(SY.last),t=d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
+ return 'Abgeglichen '+(d.toDateString()===new Date().toDateString()?'um '+t:'am '+d.toLocaleDateString('de-DE')+' '+t)+(navigator.onLine?'':' – folgt bei Netz');
+}
+function syShow(){setMode();const s=$('#sySt');if(s)s.textContent=SY.cfg?syText():'Noch nicht eingerichtet.'}
+async function gh(path,opt={}){
+ const h={'Authorization':'Bearer '+SY.cfg.token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'};
+ if(opt.body)h['Content-Type']='application/json';
+ const r=await fetch('https://api.github.com/repos/'+SY.cfg.repo+path,{method:opt.method||'GET',body:opt.body?JSON.stringify(opt.body):undefined,headers:h,cache:'no-store'});
+ if(!r.ok){const e=new Error('GitHub '+r.status);e.status=r.status;try{e.info=(await r.json()).message||''}catch(x){e.info=''}throw e}
+ return r.status===204?null:r.json();
+}
+const enc=new TextEncoder();
+async function blobSha(str){const b=enc.encode(str),hd=enc.encode('blob '+b.length+'\0'),a=new Uint8Array(hd.length+b.length);a.set(hd);a.set(b,hd.length);return[...new Uint8Array(await crypto.subtle.digest('SHA-1',a))].map(x=>x.toString(16).padStart(2,'0')).join('')}
+const unb64=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')),c=>c.charCodeAt(0)));
+async function pool(items,n,fn){let i=0;await Promise.all(Array.from({length:Math.min(n,items.length)},async()=>{while(i<items.length){const k=i++;await fn(items[k],k)}}))}
+const syErr=e=>e&&e.status==='public'?'Repo ist öffentlich – bitte privat stellen':!e||!e.status?'keine Verbindung – folgt bei Netz':e.status===401?'Schlüssel ungültig oder abgelaufen':e.status===404?'Speicherort nicht gefunden oder Schlüssel ohne Zugriff':e.status===403?(/rate limit/i.test(e.info)?'zu viele Anfragen – später erneut':'keine Schreibrechte (Schlüssel prüfen)'):'Fehler '+e.status;
+function syncSoon(ms=4000){if(!SY.cfg||!localMode)return;clearTimeout(SY.timer);SY.timer=setTimeout(()=>syncNow(),ms)}
+async function syncNow(manual){
+ if(!SY.cfg||!localMode||!store||!store.all)return;
+ if(!navigator.onLine){SY.err='';syShow();if(manual)toast('Kein Internet – der Abgleich folgt automatisch, sobald Netz da ist.',5000);return}
+ if(SY.busy){SY.again=true;return}
+ SY.busy=true;SY.err='';syShow();
+ try{
+  let ok=false;for(let i=0;i<4&&!ok;i++)ok=await syncOnce(manual);
+  SY.last=Date.now();try{localStorage.setItem('bk_sync_last',String(SY.last))}catch(e){}
+ }catch(e){SY.err=syErr(e);if(manual||e.status)toast('Abgleich: '+SY.err,6000)}
+ finally{SY.busy=false;syShow();checkBackup();if(SY.again){SY.again=false;syncSoon(500)}}
+}
+async function syncOnce(manual){
+ const repo=await gh('');
+ if(!repo.private)throw Object.assign(new Error('public'),{status:'public'});
+ const br=repo.default_branch;
+ let head;
+ try{head=await gh('/git/ref/heads/'+br)}
+ catch(e){if(e.status!==409&&e.status!==404)throw e;await gh('/contents/README.md',{method:'PUT',body:{message:'Baumkataster-Daten anlegen',content:btoa('Daten der LAUBFREI Baumkataster-App. Bitte nicht von Hand aendern.\n')}});head=await gh('/git/ref/heads/'+br)}
+ const cSha=head.object.sha,commit=await gh('/git/commits/'+cSha);
+ const tr=await gh('/git/trees/'+commit.tree.sha+'?recursive=1');
+ const R={};for(const e of tr.tree)if(e.type==='blob'&&/^(baeume|fotos)\/[^/]+\.json$/.test(e.path))R[e.path]=e.sha;
+ const B=syBase(),L={},LS={},snap=new Map();
+ for(const t of await store.all('baeume')){const p='baeume/'+t.id+'.json',s=JSON.stringify(t);LS[p]=s;L[p]=await blobSha(s);snap.set(t.id,t.geaendert)}
+ for(const id of await store.keys('fotos')){const p='fotos/'+id+'.json';if(B[p])L[p]=B[p];else{const s=JSON.stringify(await store.get('fotos',id));LS[p]=s;L[p]=await blobSha(s)}}
+ const NB={},up=[],delR=[],down=[],delL=[],conf=[];
+ for(const p of new Set([...Object.keys(L),...Object.keys(R)])){
+  const l=L[p],r=R[p],b=B[p];
+  if(l===r){NB[p]=l;continue}
+  if(r===b){(l?up:delR).push(p);continue}
+  if(l===b){(r?down:delL).push(p);continue}
+  if(!l)down.push(p);else if(!r)up.push(p);else if(p.startsWith('baeume/'))conf.push(p);else down.push(p);
+ }
+ let changed=false,n=0;const tot=down.length+conf.length;
+ const prog=()=>{if(tot>8&&(++n%5===0||n===tot))toast(`Abgleich: ${n} von ${tot} Einträgen geladen …`,2500)};
+ const fetchObj=async p=>JSON.parse(unb64((await gh('/git/blobs/'+R[p])).content));
+ const apply=async(p,o)=>{
+  if(p.startsWith('baeume/')){const now=trees.get(o.id);if(now&&now.geaendert!==snap.get(o.id))return;await store.put('baeume',o);trees.set(o.id,o)}
+  else await store.put('fotos',o);
+  NB[p]=R[p];changed=true;
+ };
+ await pool(down,4,async p=>{await apply(p,await fetchObj(p));prog()});
+ await pool(conf,4,async p=>{const o=await fetchObj(p),lt=JSON.parse(LS[p]);if((o.geaendert||0)>(lt.geaendert||0))await apply(p,o);else up.push(p);prog()});
+ for(const p of delL){const id=p.slice(p.indexOf('/')+1,-5);if(p.startsWith('baeume/')){const now=trees.get(id);if(now&&now.geaendert!==snap.get(id))continue;await store.rm('baeume',id);trees.delete(id)}else await store.rm('fotos',id);changed=true}
+ if(changed){render();if(cur&&!trees.has(cur.id))closeForm()}
+ if(up.length||delR.length){
+  let base=commit.tree.sha,batch=delR.map(p=>({path:p,mode:'100644',type:'blob',sha:null})),size=0,done=0;
+  const flush=async()=>{if(!batch.length)return;base=(await gh('/git/trees',{method:'POST',body:{base_tree:base,tree:batch}})).sha;batch=[];size=0};
+  for(const p of up){
+   let s=LS[p];if(s===undefined){s=JSON.stringify(await store.get('fotos',p.slice(6,-5)));if(s===undefined)continue}
+   batch.push({path:p,mode:'100644',type:'blob',content:s});size+=s.length;done++;
+   if(size>3e6){await flush();if(up.length>8)toast(`Abgleich: ${done} von ${up.length} Einträgen hochgeladen …`,2500)}
+  }
+  await flush();
+  const nc=await gh('/git/commits',{method:'POST',body:{message:`Abgleich ${syDev()}: ${up.length} geändert, ${delR.length} gelöscht`,tree:base,parents:[cSha]}});
+  try{await gh('/git/refs/heads/'+br,{method:'PATCH',body:{sha:nc.sha,force:false}})}
+  catch(e){if(e.status===422||e.status===409){sySetBase({...B,...NB});return false}throw e}
+  for(const p of up)NB[p]=L[p];
+ }
+ sySetBase(NB);
+ if(manual)toast(`Abgleich fertig: ${down.length+delL.length} vom anderen Gerät übernommen, ${up.length+delR.length} hochgeladen.`,5000);
+ return true;
+}
+function syOpen(){$('#syRepo').value=SY.cfg?SY.cfg.repo:'baumkatasterlaubfrei/baumkataster-daten';$('#syTok').value=SY.cfg?SY.cfg.token:'';$('#syOff').style.display=SY.cfg?'':'none';$('#syGo').textContent=SY.cfg?'Jetzt abgleichen':'Verbinden & abgleichen';syShow();$('#syDlg').classList.add('open')}
+$('#syClose').onclick=()=>$('#syDlg').classList.remove('open');
+$('#syGo').onclick=async()=>{
+ if(!localMode){toast('Der Abgleich funktioniert nur in der installierten App.');return}
+ const repo=$('#syRepo').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\.git$|\/$/g,''),token=$('#syTok').value.trim();
+ if(!/^[\w.-]+\/[\w.-]+$/.test(repo)){toast('Speicherort bitte als konto/repo angeben.');return}
+ if(token.length<20){toast('Bitte den Zugangsschlüssel einfügen.');return}
+ const old=SY.cfg;SY.cfg={repo,token};$('#sySt').textContent='Prüfe Zugang …';
+ try{const r=await gh('');if(!r.private){SY.cfg=old;$('#sySt').textContent='Dieses Repo ist öffentlich. Bitte ein privates Repo verwenden – die Baumdaten sollen nicht öffentlich sein.';return}}
+ catch(e){SY.cfg=old;$('#sySt').textContent='Verbindung fehlgeschlagen: '+syErr(e)+'.';return}
+ if(!old||old.repo!==repo){try{localStorage.removeItem('bk_sync_base');localStorage.removeItem('bk_sync_last')}catch(e){}SY.last=0}
+ try{localStorage.setItem('bk_sync',JSON.stringify(SY.cfg))}catch(e){}
+ $('#syOff').style.display='';$('#syGo').textContent='Jetzt abgleichen';
+ await syncNow(true);
+};
+$('#syOff').onclick=async()=>{if(!(await ask('Abgleich auf diesem Gerät beenden? Die Daten bleiben auf dem Gerät und im Online-Speicher erhalten.')))return;SY.cfg=null;SY.err='';try{['bk_sync','bk_sync_base','bk_sync_last'].forEach(k=>localStorage.removeItem(k))}catch(e){}$('#syOff').style.display='none';$('#syTok').value='';syShow();checkBackup()};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-SY.last>60000)syncSoon(500)});
+setInterval(()=>{if(document.visibilityState==='visible')syncNow()},5*60000);
+function setMode(){if(!localMode)return;$('#mode').textContent=(navigator.onLine?'':'Offline · ')+(SY.cfg?'Gespeichert auf diesem Gerät · '+syText():'Gespeichert auf diesem Gerät – funktioniert ohne Internet')}
+addEventListener('online',()=>{setMode();syncNow()});addEventListener('offline',setMode);
 function checkBackup(){
  const b=$('#bkNote');if(!localMode||!trees.size){b.hidden=true;return}
  let last=null;try{last=localStorage.getItem('bk_last')}catch(e){}
  const days=last?Math.floor((new Date(today())-new Date(last))/864e5):null;
  if(days!==null&&days<7){b.hidden=true;return}
+ if(SY.cfg&&SY.last&&Date.now()-SY.last<7*864e5){b.hidden=true;return}
  $('#bkTxt').textContent=last?`Letzte Sicherung vor ${days} Tagen. Die Daten liegen nur auf diesem Gerät – bitte regelmäßig sichern (z. B. in die Cloud oder per Mail an dich).`:'Noch keine Sicherung gespeichert. Die Daten liegen nur auf diesem Gerät – bei Verlust oder Defekt des Geräts wären sie weg.';
  b.hidden=false;
 }
